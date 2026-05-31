@@ -1,0 +1,42 @@
+/codex_initial_instructions
+
+# IntelliJ / PyCharm
+.idea/
+*.iml
+out/
+
+# Data
+data/*
+!data/.gitkeep
+
+# RAG source documents
+knowledge_base/*
+!knowledge_base/.gitkeep
+
+# Trained ML models
+trained_models/*
+!trained_models/.gitkeep
+
+# Vector databases
+vector_store/*
+!vector_store/.gitkeep
+
+# Agent and learning notes
+docs/phase_logs/*
+!docs/phase_logs/.gitkeep
+
+docs/lesson_notes/*
+!docs/lesson_notes/.gitkeep
+
+# Environment variables
+.env
+
+# Python cache
+__pycache__/
+*.pyc
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Logs
+*.log
