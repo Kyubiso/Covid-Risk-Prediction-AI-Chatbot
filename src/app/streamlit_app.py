@@ -88,11 +88,7 @@ def render_explanation_block(title: str, result: dict[str, Any]) -> None:
     st.markdown(f"### {title}")
     st.write(result["human_summary"])
 
-    with st.expander(f"{title} - top visible feature contributions"):
-        st.dataframe(result["top_visible_feature_contributions"], use_container_width=True)
-
-    with st.expander(f"{title} - full technical SHAP output"):
-        st.dataframe(result["top_feature_contributions"], use_container_width=True)
+    st.dataframe(result["top_visible_feature_contributions"], use_container_width=True)
 
 
 def render_combined_results(
