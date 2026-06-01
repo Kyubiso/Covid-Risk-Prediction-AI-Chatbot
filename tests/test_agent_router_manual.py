@@ -58,6 +58,13 @@ def main() -> None:
             "patient_features": None,
             "use_generation": False,
         },
+        {
+            "label": "Knowledge-only RAG answer",
+            "expected_route": "rag_answer",
+            "user_message": "Summarize what official sources say about severe COVID risk factors.",
+            "patient_features": None,
+            "use_generation": True,
+        },
     ]
 
     for scenario in scenarios:
@@ -74,6 +81,7 @@ def main() -> None:
         print(f"ROUTE MATCH: {result['route'] == scenario['expected_route']}")
         print(f"SUMMARY: {result['decision_summary']}")
         print(f"USED PATIENT FEATURES: {result['used_patient_features']}")
+        print(f"STATUS: {result['status']}")
         print(f"KEYS: {sorted(result.keys())}")
 
 
