@@ -59,9 +59,9 @@ def parse_args() -> argparse.Namespace:
         help="Path where the prepared CSV file will be saved.",
     )
     parser.add_argument(
-        "--include-pneumonia",
+        "--exclude-pneumonia",
         action="store_true",
-        help="Keep PNEUMONIA as a model feature for a more clinical prediction setting.",
+        help="Remove PNEUMONIA from model features for an earlier-risk variant.",
     )
     return parser.parse_args()
 
@@ -145,6 +145,7 @@ def prepare_features(df: pd.DataFrame, include_pneumonia: bool) -> pd.DataFrame:
         prepared["PNEUMONIA"] = recode_yes_no_unknown(prepared["PNEUMONIA"])
 
     feature_columns = select_feature_columns(include_pneumonia=include_pneumonia)
+    add_missing_indicator_columns(prepared, feature_columns)
     label_columns = [
         "target_death",
         "target_hospitalization",
@@ -152,7 +153,19 @@ def prepare_features(df: pd.DataFrame, include_pneumonia: bool) -> pd.DataFrame:
         "target_icu",
     ]
 
-    return prepared[feature_columns + label_columns].copy()
+    final_feature_columns = feature_columns + [
+        f"{column}_missing"
+        for column in feature_columns
+        if prepared[column].isna().any()
+    ]
+
+    return prepared[final_feature_columns + label_columns].copy()
+
+
+def add_missing_indicator_columns(df: pd.DataFrame, feature_columns: list[str]) -> None:
+    for column in feature_columns:
+        if df[column].isna().any():
+            df[f"{column}_missing"] = df[column].isna().astype(int)
 
 
 def save_dataset(df: pd.DataFrame, output_path: Path) -> None:
@@ -204,7 +217,7 @@ def main() -> None:
     cleaned_df = remove_implausible_ages(labelled_df)
     prepared_df = prepare_features(
         cleaned_df,
-        include_pneumonia=args.include_pneumonia,
+        include_pneumonia=not args.exclude_pneumonia,
     )
 
     save_dataset(prepared_df, args.output)

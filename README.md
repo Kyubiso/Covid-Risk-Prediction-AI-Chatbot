@@ -67,7 +67,15 @@ Recommended interpreter: Python `3.11`
 Training placeholder:
 
 ```bash
-python -m src.tools.train_model
+python -m src.tools.train_model --target death
+python -m src.tools.train_model --target hospitalization
+```
+
+Experiment runner for Excel-ready comparisons:
+
+```bash
+python -m src.tools.run_experiments --target death
+python -m src.tools.run_experiments --target hospitalization
 ```
 
 Dataset preparation:
@@ -76,11 +84,17 @@ Dataset preparation:
 python -m src.tools.prepare_dataset
 ```
 
-Clinical variant with `PNEUMONIA` kept as a feature:
+Early-risk variant without `PNEUMONIA`:
 
 ```bash
-python -m src.tools.prepare_dataset --include-pneumonia
+python -m src.tools.prepare_dataset --exclude-pneumonia
 ```
+
+Default preprocessing decision:
+
+- `PNEUMONIA` is kept as a feature because we treat it as a clinical finding available during patient assessment, not as a late-only outcome.
+- categorical health indicators use `0 = no`, `1 = yes`
+- missing values are imputed during training, and the dataset includes extra `*_missing` columns to preserve the fact that information was absent
 
 RAG index placeholder:
 
