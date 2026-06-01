@@ -12,3 +12,4 @@ python-dotenv
 chromadb
 sentence-transformers
 kaggle
+pypdf
