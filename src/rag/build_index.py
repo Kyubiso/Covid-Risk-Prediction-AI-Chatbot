@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import re
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 
 from src.utils.paths import KNOWLEDGE_BASE_DIR, VECTOR_STORE_DIR, ensure_project_directories
@@ -172,8 +173,19 @@ def collect_chunks(
     return all_chunks
 
 
+@lru_cache(maxsize=4)
+def load_sentence_transformer_model(sentence_transformer_cls, model_name: str):
+    try:
+        return sentence_transformer_cls(model_name, local_files_only=True)
+    except Exception as exc:
+        raise RuntimeError(
+            f"Embedding model '{model_name}' is not available in the local cache. "
+            "Build or test the RAG pipeline in an environment where the model was already downloaded."
+        ) from exc
+
+
 def build_embedding_function(sentence_transformer_cls, model_name: str):
-    model = sentence_transformer_cls(model_name)
+    model = load_sentence_transformer_model(sentence_transformer_cls, model_name)
 
     class LocalEmbeddingFunction:
         def __call__(self, input: list[str]) -> list[list[float]]:

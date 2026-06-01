@@ -15,6 +15,8 @@ from src.tools.explain import (
     explain_death_risk,
     explain_hospitalization_risk,
 )
+from src.rag.generator import generate_medical_rag_answer
+from src.rag.retriever import retrieve_medical_context
 from src.tools.predict import (
     predict_covid_risk,
     predict_death_risk,
@@ -91,6 +93,48 @@ def render_explanation_block(title: str, result: dict[str, Any]) -> None:
     st.dataframe(result["top_visible_feature_contributions"], use_container_width=True)
 
 
+def build_prediction_context_query(
+    mode: str,
+    patient_inputs: dict[str, Any],
+) -> str:
+    positive_signals: list[str] = []
+    for key, value in patient_inputs.items():
+        if key == "age":
+            continue
+        if value == "yes":
+            positive_signals.append(key.replace("_", " "))
+
+    signal_text = ", ".join(positive_signals) if positive_signals else "no listed comorbidities"
+    return (
+        f"What factors in official COVID documentation are relevant to {mode.lower()} "
+        f"for a {int(patient_inputs['age'])}-year-old patient with {signal_text}?"
+    )
+
+
+def render_retrieved_context(retrieval_result: dict[str, Any]) -> None:
+    st.markdown("### Supporting Medical Context")
+    matches = retrieval_result.get("matches", [])
+    if not matches:
+        st.info("No matching document snippets were retrieved.")
+        return
+
+    for index, match in enumerate(matches, start=1):
+        metadata = match.get("metadata", {})
+        source_file = metadata.get("source_file", "unknown_source")
+        page_number = metadata.get("page_number", "unknown_page")
+        distance = match.get("distance", 0.0)
+        with st.expander(
+            f"Snippet {index}: {source_file} (page {page_number}, distance {distance:.4f})"
+        ):
+            st.write(match["document"])
+
+
+def render_prediction_rag_support(mode: str, patient_inputs: dict[str, Any]) -> None:
+    query = build_prediction_context_query(mode=mode, patient_inputs=patient_inputs)
+    retrieval_result = retrieve_medical_context(query=query, top_k=3)
+    render_retrieved_context(retrieval_result)
+
+
 def render_combined_results(
     prediction_result: dict[str, Any],
     explanation_result: dict[str, Any],
@@ -141,7 +185,11 @@ def run_prediction(mode: str, patient_inputs: dict[str, Any]) -> None:
     if mode == "Death Prediction":
         prediction_result = predict_death_risk(**patient_inputs)
         explanation_result = explain_death_risk(**patient_inputs)
-        render_single_result("Death Risk Probability", prediction_result, explanation_result)
+        render_single_result(
+            "Death Risk Probability",
+            prediction_result,
+            explanation_result,
+        )
         return
 
     prediction_result = predict_hospitalization_risk(**patient_inputs)
@@ -162,25 +210,69 @@ def render_form_tab() -> None:
 
     with st.form("prediction_form"):
         patient_inputs = collect_patient_inputs()
+        include_supporting_context = st.checkbox(
+            "Attach supporting medical snippets from the indexed documents",
+            value=False,
+        )
         submitted = st.form_submit_button("Run Prediction", use_container_width=True)
 
     if submitted:
         try:
-            run_prediction(mode, patient_inputs)
+            with st.spinner("Running prediction and SHAP explanation..."):
+                run_prediction(mode, patient_inputs)
+            if include_supporting_context:
+                with st.spinner("Retrieving supporting medical snippets..."):
+                    render_prediction_rag_support(mode, patient_inputs)
         except Exception as exc:  # pragma: no cover - UI safety branch
             st.error(f"Prediction failed: {exc}")
 
 
 def render_chatbot_tab() -> None:
-    st.subheader("Chatbot Module")
-    st.info(
-        "This tab is reserved for the future chatbot workflow. "
-        "For now, use the form tab to test the trained models and SHAP explanations."
+    st.subheader("Medical Context Chat")
+    st.caption(
+        "Ask a COVID-related question. The app will retrieve relevant medical snippets "
+        "from the indexed documents and can optionally ask Ollama to synthesize an answer."
     )
-    st.write(
-        "Planned future integration: natural-language input, model tool selection, "
-        "medical document retrieval, and explainable dialogue."
-    )
+
+    with st.form("chatbot_form"):
+        question = st.text_area(
+            "Question",
+            value="What conditions increase the risk of severe COVID-19 hospitalization?",
+            height=120,
+        )
+        col1, col2 = st.columns(2)
+        with col1:
+            top_k = st.slider("Retrieved snippet count", min_value=2, max_value=6, value=4)
+        with col2:
+            use_ollama = st.checkbox("Generate answer with Ollama", value=False)
+        submitted = st.form_submit_button("Search Medical Context", use_container_width=True)
+
+    if not submitted:
+        return
+
+    try:
+        if use_ollama:
+            with st.spinner("Retrieving context and asking Ollama for an answer..."):
+                rag_result = generate_medical_rag_answer(question=question, top_k=top_k)
+            if rag_result["status"] == "ok":
+                st.markdown("### Ollama Answer")
+                st.write(rag_result["answer"])
+            elif rag_result["status"] == "generation_error":
+                st.warning(
+                    "Retrieval worked, but Ollama generation failed. "
+                    "Showing snippets below so you can still inspect the sources."
+                )
+                st.code(rag_result["error"], language="text")
+            else:
+                st.info(rag_result["answer"])
+            render_retrieved_context(rag_result["retrieval"])
+            return
+
+        with st.spinner("Retrieving medical snippets..."):
+            retrieval_result = retrieve_medical_context(query=question, top_k=top_k)
+        render_retrieved_context(retrieval_result)
+    except Exception as exc:  # pragma: no cover - UI safety branch
+        st.error(f"RAG workflow failed: {exc}")
 
 
 def main() -> None:

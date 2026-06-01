@@ -1,6 +1,6 @@
 # COVID Epidemiological Risk Prediction System
 
-Educational prototype for estimating COVID-related epidemiological risk using structured data, explainable machine learning, MCP tools, and an agent interface.
+Educational prototype for estimating COVID-related epidemiological risk using structured data, explainable machine learning, MCP tools, local RAG, and a Streamlit interface.
 
 Planned retrieval layer: `ChromaDB` as the vector store for medical document search.
 
@@ -8,21 +8,22 @@ Planned retrieval layer: `ChromaDB` as the vector store for medical document sea
 
 This repository currently contains the initial project skeleton aligned with the requirements from `docs/codex_initial_instructions/`.
 
-Already prepared:
+Already implemented:
 
-- target folder structure
-- starter CLI files for training, prediction, explanation, RAG indexing, MCP server, and Streamlit UI
-- relative-path utilities for local and UCloud execution
 - dataset preparation script for the Kaggle Mexico COVID dataset
-- `requirements.txt`, `.env.example`, and `.gitignore`
+- XGBoost training pipeline and experiment runner
+- saved final models for death-risk and hospitalization-risk prediction
+- SHAP explanations for both models
+- FastMCP prediction and explanation tools
+- local RAG indexing and retrieval with `ChromaDB`
+- Streamlit form for prediction, SHAP, and supporting retrieved snippets
+- Streamlit medical-context tab with optional Ollama-backed answer generation
 
-Not implemented yet:
+Still planned:
 
-- XGBoost training pipeline
-- SHAP explanations
-- FastMCP production tools
-- LangGraph reasoning flow
-- RAG indexing and retrieval with `ChromaDB`
+- richer LangGraph reasoning flow
+- tighter agentic routing between prediction, explanation, and RAG
+- final chatbot experience on top of the current RAG building blocks
 
 ## Architecture Overview
 
@@ -96,19 +97,25 @@ Default preprocessing decision:
 - categorical health indicators use `0 = no`, `1 = yes`
 - missing values are imputed during training, and the dataset includes extra `*_missing` columns to preserve the fact that information was absent
 
-RAG index placeholder:
+RAG index build:
 
 ```bash
 python -m src.rag.build_index
 ```
 
-MCP server placeholder:
+Manual retrieval check:
+
+```bash
+python tests/test_rag_retrieval_manual.py
+```
+
+MCP server:
 
 ```bash
 python server.py
 ```
 
-Streamlit UI placeholder:
+Streamlit UI:
 
 ```bash
 streamlit run src/app/streamlit_app.py
@@ -118,5 +125,6 @@ streamlit run src/app/streamlit_app.py
 
 - The project uses relative paths only.
 - Large datasets, trained models, and vector stores are kept out of Git.
-- The planned vector store is `ChromaDB`, persisted locally inside `vector_store/`.
+- The vector store is `ChromaDB`, persisted locally inside `vector_store/`.
+- Ollama generation uses local inference through the configured `OLLAMA_MODEL`.
 - Before full deployment, UCloud still needs Python dependencies installed and access to the selected Ollama model.

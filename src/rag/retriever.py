@@ -5,6 +5,7 @@ from functools import lru_cache
 from src.rag.build_index import (
     DEFAULT_COLLECTION_NAME,
     DEFAULT_EMBEDDING_MODEL,
+    load_sentence_transformer_model,
 )
 from src.utils.paths import VECTOR_STORE_DIR
 
@@ -20,50 +21,33 @@ def _load_dependencies():
     return chromadb, SentenceTransformer
 
 
-def build_embedding_function(sentence_transformer_cls, model_name: str):
-    model = sentence_transformer_cls(model_name)
-
-    class LocalEmbeddingFunction:
-        def __call__(self, input: list[str]) -> list[list[float]]:
-            return self.embed_documents(input)
-
-        def name(self) -> str:
-            return f"sentence-transformers::{model_name}"
-
-        def embed_documents(self, input: list[str]) -> list[list[float]]:
-            embeddings = model.encode(input, normalize_embeddings=True)
-            return embeddings.tolist()
-
-        def embed_query(self, input: str) -> list[float]:
-            embedding = model.encode(input, normalize_embeddings=True)
-            return embedding.tolist()
-
-    return LocalEmbeddingFunction()
+@lru_cache(maxsize=4)
+def load_query_encoder(model_name: str = DEFAULT_EMBEDDING_MODEL):
+    _, sentence_transformer_cls = _load_dependencies()
+    return load_sentence_transformer_model(sentence_transformer_cls, model_name)
 
 
 @lru_cache(maxsize=1)
 def load_collection(
     vector_store_dir: str = str(VECTOR_STORE_DIR),
     collection_name: str = DEFAULT_COLLECTION_NAME,
-    embedding_model: str = DEFAULT_EMBEDDING_MODEL,
 ):
-    chromadb_module, sentence_transformer_cls = _load_dependencies()
-    embedding_function = build_embedding_function(sentence_transformer_cls, embedding_model)
+    chromadb_module, _ = _load_dependencies()
     client = chromadb_module.PersistentClient(path=vector_store_dir)
-    return client.get_collection(
-        name=collection_name,
-        embedding_function=embedding_function,
-    )
+    return client.get_collection(name=collection_name)
 
 
 def retrieve_medical_context(
     query: str,
     top_k: int = 5,
     collection_name: str = DEFAULT_COLLECTION_NAME,
+    embedding_model: str = DEFAULT_EMBEDDING_MODEL,
 ) -> dict[str, object]:
     collection = load_collection(collection_name=collection_name)
+    query_encoder = load_query_encoder(embedding_model)
+    query_embedding = query_encoder.encode(query, normalize_embeddings=True).tolist()
     results = collection.query(
-        query_texts=[query],
+        query_embeddings=[query_embedding],
         n_results=top_k,
     )
 
