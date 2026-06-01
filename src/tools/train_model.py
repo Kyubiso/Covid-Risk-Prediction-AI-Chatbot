@@ -96,6 +96,42 @@ def parse_args() -> argparse.Namespace:
         default=42,
         help="Random seed used for reproducibility.",
     )
+    parser.add_argument(
+        "--n-estimators",
+        type=int,
+        default=DEFAULT_MODEL_PARAMS["n_estimators"],
+        help="Number of boosting trees.",
+    )
+    parser.add_argument(
+        "--max-depth",
+        type=int,
+        default=DEFAULT_MODEL_PARAMS["max_depth"],
+        help="Maximum depth of each tree.",
+    )
+    parser.add_argument(
+        "--learning-rate",
+        type=float,
+        default=DEFAULT_MODEL_PARAMS["learning_rate"],
+        help="Boosting learning rate.",
+    )
+    parser.add_argument(
+        "--subsample",
+        type=float,
+        default=DEFAULT_MODEL_PARAMS["subsample"],
+        help="Row subsampling ratio.",
+    )
+    parser.add_argument(
+        "--colsample-bytree",
+        type=float,
+        default=DEFAULT_MODEL_PARAMS["colsample_bytree"],
+        help="Column subsampling ratio per tree.",
+    )
+    parser.add_argument(
+        "--scale-pos-weight",
+        type=float,
+        default=1.0,
+        help="Positive-class weight for imbalanced targets.",
+    )
     return parser.parse_args()
 
 
@@ -274,7 +310,17 @@ def main() -> None:
         random_state=args.random_state,
     )
 
-    model = train_model(X_train, y_train)
+    model_params = {
+        "n_estimators": args.n_estimators,
+        "max_depth": args.max_depth,
+        "learning_rate": args.learning_rate,
+        "subsample": args.subsample,
+        "colsample_bytree": args.colsample_bytree,
+        "scale_pos_weight": args.scale_pos_weight,
+        "random_state": args.random_state,
+    }
+
+    model = train_model(X_train, y_train, model_params=model_params)
     metrics = evaluate_model(
         model=model,
         X_train=X_train,
