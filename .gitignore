@@ -40,3 +40,6 @@ __pycache__/
 
 # Logs
 *.log
+
+# Mac Store
+.DS_Store
