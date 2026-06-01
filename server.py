@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import os
 
+from src.agents.covid_agent import build_agent_summary, run_covid_agent
 from src.tools.predict import (
     predict_covid_risk,
     predict_death_risk,
@@ -41,13 +42,15 @@ def main() -> None:
                 "model training",
                 "prediction layer",
                 "saved trained models",
+                "SHAP explanations",
+                "RAG retrieval",
+                "LangGraph decision routing",
             ],
             "pending": [
-                "SHAP explanations",
-                "RAG pipeline",
-                "LangGraph agent",
-                "Streamlit integration",
+                "chatbot-oriented LangGraph expansion",
+                "tighter UI integration with the decision router",
             ],
+            "agent": build_agent_summary(),
             "disclaimer": (
                 "This system is an educational decision-support prototype. "
                 "It does not provide medical advice, diagnosis, or treatment "
@@ -263,6 +266,53 @@ def main() -> None:
             obesity=obesity,
             renal_chronic=renal_chronic,
             tobacco=tobacco,
+        )
+
+    @mcp.tool()
+    def covid_decision_router(
+        user_message: str,
+        sex_male: str | int | bool | None = None,
+        age: int | float | None = None,
+        pneumonia: str | int | bool | None = None,
+        pregnant: str | int | bool | None = None,
+        diabetes: str | int | bool | None = None,
+        copd: str | int | bool | None = None,
+        asthma: str | int | bool | None = None,
+        inmsupr: str | int | bool | None = None,
+        hipertension: str | int | bool | None = None,
+        other_disease: str | int | bool | None = None,
+        cardiovascular: str | int | bool | None = None,
+        obesity: str | int | bool | None = None,
+        renal_chronic: str | int | bool | None = None,
+        tobacco: str | int | bool | None = None,
+        top_k: int = 4,
+        use_generation: bool = True,
+    ) -> dict[str, object]:
+        """Route a user request to prediction, explanation, retrieval, or full RAG."""
+        patient_features = None
+        if sex_male is not None and age is not None:
+            patient_features = {
+                "sex_male": sex_male,
+                "age": age,
+                "pneumonia": pneumonia,
+                "pregnant": pregnant,
+                "diabetes": diabetes,
+                "copd": copd,
+                "asthma": asthma,
+                "inmsupr": inmsupr,
+                "hipertension": hipertension,
+                "other_disease": other_disease,
+                "cardiovascular": cardiovascular,
+                "obesity": obesity,
+                "renal_chronic": renal_chronic,
+                "tobacco": tobacco,
+            }
+
+        return run_covid_agent(
+            user_message=user_message,
+            patient_features=patient_features,
+            top_k=top_k,
+            use_generation=use_generation,
         )
 
     mcp.run(transport)
